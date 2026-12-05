@@ -21,14 +21,34 @@ function getBionicLength(word) {
   return Math.ceil(len * 0.4);
 }
 
+// Builds DOM nodes instead of an HTML string, so page text is never parsed as HTML.
+// (Text like "<img onerror=...>" shown on a page stays plain text.)
 function processBionic(text) {
-  // Split into tokens: words and non-word characters
-  return text.replace(/(\b[a-zA-Z]+\b)/g, (word) => {
+  const fragment = document.createDocumentFragment();
+  const wordPattern = /\b[a-zA-Z]+\b/g;
+  let lastIndex = 0;
+  let match;
+
+  while ((match = wordPattern.exec(text)) !== null) {
+    const word = match[0];
+    if (match.index > lastIndex) {
+      fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+    }
     const boldLen = getBionicLength(word);
-    const bold = word.slice(0, boldLen);
-    const rest = word.slice(boldLen);
-    return `<b style="font-weight:700">${bold}</b>${rest}`;
-  });
+    const b = document.createElement('b');
+    b.style.fontWeight = '700';
+    b.textContent = word.slice(0, boldLen);
+    fragment.appendChild(b);
+    if (boldLen < word.length) {
+      fragment.appendChild(document.createTextNode(word.slice(boldLen)));
+    }
+    lastIndex = match.index + word.length;
+  }
+
+  if (lastIndex < text.length) {
+    fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+  return fragment;
 }
 
 function applyBionic(node) {
@@ -42,7 +62,7 @@ function applyBionic(node) {
 
     const span = document.createElement('span');
     span.setAttribute(BIONIC_ATTR, 'true');
-    span.innerHTML = processBionic(text);
+    span.appendChild(processBionic(text));
 
     originalNodes.set(span, text);
     parent.replaceChild(span, node);
@@ -79,10 +99,27 @@ function toggle(newState) {
   }
 }
 
+// On/off is remembered per site (hostname), not globally.
+const SITES_KEY = 'bionicSites';
+const site = location.hostname;
+
+function saveSiteState(state) {
+  chrome.storage.local.get([SITES_KEY], (result) => {
+    const sites = result[SITES_KEY] || {};
+    if (state) {
+      sites[site] = true;
+    } else {
+      delete sites[site];
+    }
+    chrome.storage.local.set({ [SITES_KEY]: sites });
+  });
+}
+
 // Listen for messages from popup
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'TOGGLE') {
     toggle(msg.enabled);
+    saveSiteState(msg.enabled);
     sendResponse({ ok: true });
   }
   if (msg.type === 'GET_STATE') {
@@ -91,8 +128,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 // Init from storage
-chrome.storage.local.get(['bionicEnabled'], (result) => {
-  if (result.bionicEnabled) {
+chrome.storage.local.get([SITES_KEY], (result) => {
+  const sites = result[SITES_KEY] || {};
+  if (sites[site]) {
     toggle(true);
   }
 });
+
+// Clean up the old global setting from v1.0
+chrome.storage.local.remove('bionicEnabled');

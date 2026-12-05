@@ -22,8 +22,9 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     const enabled = toggle.checked;
     updateUI(enabled);
 
+    // The content script saves the per-site state itself
     chrome.tabs.sendMessage(tabId, { type: 'TOGGLE', enabled }, () => {
-      chrome.storage.local.set({ bionicEnabled: enabled });
+      void chrome.runtime.lastError; // e.g. chrome:// pages with no content script
     });
   });
 });
