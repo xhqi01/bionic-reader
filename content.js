@@ -99,19 +99,19 @@ function toggle(newState) {
   }
 }
 
-// On/off is remembered per site (hostname), not globally.
-const SITES_KEY = 'bionicSites';
+// On by default everywhere. Turning it off on a site is remembered for that site (hostname).
+const DISABLED_KEY = 'bionicDisabledSites';
 const site = location.hostname;
 
 function saveSiteState(state) {
-  chrome.storage.local.get([SITES_KEY], (result) => {
-    const sites = result[SITES_KEY] || {};
+  chrome.storage.local.get([DISABLED_KEY], (result) => {
+    const disabled = result[DISABLED_KEY] || {};
     if (state) {
-      sites[site] = true;
+      delete disabled[site];
     } else {
-      delete sites[site];
+      disabled[site] = true;
     }
-    chrome.storage.local.set({ [SITES_KEY]: sites });
+    chrome.storage.local.set({ [DISABLED_KEY]: disabled });
   });
 }
 
@@ -128,12 +128,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 // Init from storage
-chrome.storage.local.get([SITES_KEY], (result) => {
-  const sites = result[SITES_KEY] || {};
-  if (sites[site]) {
+chrome.storage.local.get([DISABLED_KEY], (result) => {
+  const disabled = result[DISABLED_KEY] || {};
+  if (!disabled[site]) {
     toggle(true);
   }
 });
 
-// Clean up the old global setting from v1.0
-chrome.storage.local.remove('bionicEnabled');
+// Clean up settings from older versions
+chrome.storage.local.remove(['bionicEnabled', 'bionicSites']);

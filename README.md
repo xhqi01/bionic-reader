@@ -8,7 +8,7 @@ A Chrome extension that bolds the first letters of every word on a webpage, help
 
 ## Features
 
-- Toggle on/off with one click — remembered per site
+- On by default on every site; turn it off for a site with one click (remembered)
 - Automatically adjusts bold length based on word length
 - Skips code blocks, inputs, and scripts
 - No data collected, works entirely in your browser
